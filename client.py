@@ -17,20 +17,27 @@ tcp_client.send(b"START")
 tcp_client.close()
 
 chunks = {}
+frames = {}
+last_displayed_frame = 0
 current_frame = None
 while True:
 
     packet, addr = client_socket.recvfrom(2048)
     # recived_packets.append(packet) not needed not for logs
     frame_id, chunk_idx, total_chunks, data = Frame.give_headers(packet)
+    if frame_id <= last_displayed_frame:
+        continue
+    if frame_id not in frames:
+        frames[frame_id] = Frame(frame_id=frame_id, total_chunks=total_chunks)
+        if cv.waitKey(1) & 0xFF == ord('q'):
+            break
     # print('frame_id:', frame_id, "chunk_idx:", chunk_idx, "total_chunks:", total_chunks)
-    if current_frame is None or frame_id != current_frame.frame_id:  # None - for first illustration
-        current_frame = Frame(frame_id=frame_id, total_chunks=total_chunks)
-
-    current_frame.add_chunk(chunk_idx, data)
-    if len(current_frame.chunks) == current_frame.total_chunks:
-        image = current_frame.make_frame()
-        if current_frame is not None:
+    frames[frame_id].add_chunk(chunk_idx, data)
+    if len(frames[frame_id].chunks) == frames[frame_id].total_chunks:
+        image = frames[frame_id].make_frame()
+        if image is not None:
             cv.imshow("Video", image)
-    if cv.waitKey(1) & 0xFF == ord('q'):
-        break
+            last_displayed_frame = frame_id
+        for old in list(frames.keys()):
+            if old <= last_displayed_frame:
+                del frames[old]
